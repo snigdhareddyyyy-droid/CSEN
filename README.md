@@ -127,6 +127,7 @@ the MSE (± standard error) on MNIST at 10 dB:
 | `methods.py` | The nine methods behind one interface, and their calibration |
 | `train.py` | Training loop and checkpoints |
 | `evaluate.py`, `metrics.py`, `plots.py` | Comparison, scoring and figures |
+| `export.py` | Writes the browser demo's model and its test fixture |
 | `cli.py` | The `csen` command |
 
 **Proxy.** The network's input is `(AᵀA + λI)⁻¹Aᵀy`, reshaped to an image. It is
@@ -167,6 +168,30 @@ the run folder. MNIST is downloaded to `data/` on first use.
 
 ```bash
 pytest
+```
+
+## Browser demo
+
+`docs/` is a static page where you draw a digit, compress it to 196 measurements
+and watch it being recovered. CSEN2 and the solvers run in plain JavaScript, with
+no server and no libraries. To try it locally, run this and open
+<http://localhost:8000>:
+
+```bash
+python3 -m http.server --directory docs
+```
+
+`docs/model/` holds the noise-trained CSEN2 and its sensing matrix (about 700 KB).
+After retraining, evaluate the run and then export it again:
+
+```bash
+csen export --run-dir runs/mnist-noise
+```
+
+The JavaScript results are checked against Python's (needs Node.js):
+
+```bash
+node --test tests/demo.test.mjs
 ```
 
 ## Corrections to the original coursework

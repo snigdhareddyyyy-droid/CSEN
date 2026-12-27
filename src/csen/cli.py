@@ -1,4 +1,4 @@
-"""Command line: `csen train` then `csen evaluate`."""
+"""Command line: `csen train`, `csen evaluate`, and `csen export` for the web demo."""
 
 import argparse
 import json
@@ -7,6 +7,7 @@ from pathlib import Path
 from csen.config import PRESETS, get_config
 from csen.data import load_splits
 from csen.evaluate import calibrate, evaluate, format_table
+from csen.export import export_demo
 from csen.methods import build_methods
 from csen.models import MODEL_NAMES
 from csen.plots import LABELS, plot_metric
@@ -56,6 +57,10 @@ def run_evaluate(args: argparse.Namespace) -> None:
     print(format_table(rows))
 
 
+def run_export(args: argparse.Namespace) -> None:
+    export_demo(Path(args.run_dir), args.data_dir, Path("docs/model"), Path("tests/demo_fixture.json"))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="csen", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -75,7 +80,10 @@ def main(argv: list[str] | None = None) -> None:
     test.add_argument("--calibration-signals", type=int, default=100)
     test.set_defaults(run=run_evaluate)
 
-    for command in (train, test):
+    export = commands.add_parser("export", help="write the browser demo's model to docs/ (run from the repo root)")
+    export.set_defaults(run=run_export)
+
+    for command in (train, test, export):
         command.add_argument("--run-dir", required=True, help="folder for checkpoints and results")
         command.add_argument("--data-dir", default="data", help="where MNIST is stored or downloaded")
 

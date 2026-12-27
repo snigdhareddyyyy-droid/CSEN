@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSEN: recover a digit from a quarter of its measurements</title>
+  <meta name="description" content="Draw a digit, compress it to 196 numbers, and watch a small neural network help recover it in your browser.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Draw a digit. Recover it from 196 numbers.</h1>
+      <p>Your 784-pixel drawing is mixed down to 196 random measurements. A small neural
+        network guesses which pixels were lit, and that guess guides the recovery.</p>
+    </header>
+
+    <section class="stage" aria-label="Your drawing and its measurements">
+      <div class="draw">
+        <h2>Draw</h2>
+        <canvas id="pad" width="280" height="280" aria-label="Drawing area. Use the example digits below if you cannot draw."></canvas>
+        <button id="clear" type="button">Clear</button>
+      </div>
+
+      <div class="controls">
+        <fieldset id="examples">
+          <legend>Or use a handwritten example</legend>
+          <div class="row"></div>
+        </fieldset>
+        <fieldset id="noise">
+          <legend>Noise added to the measurements</legend>
+          <div class="row">
+            <label><input type="radio" name="noise" value="" checked><span>None</span></label>
+            <label><input type="radio" name="noise" value="30"><span>Low (30 dB)</span></label>
+            <label><input type="radio" name="noise" value="20"><span>Medium (20 dB)</span></label>
+            <label><input type="radio" name="noise" value="10"><span>High (10 dB)</span></label>
+          </div>
+        </fieldset>
+        <p id="status" role="status">Loading the model…</p>
+      </div>
+
+      <figure class="measurements">
+        <h2>The 196 measurements</h2>
+        <canvas id="measurements" width="14" height="14" role="img" aria-label="The 196 measurements as coloured squares"></canvas>
+        <figcaption>All the recovery methods get to see.
+          <span class="key"><i class="negative"></i>negative <i class="positive"></i>positive</span></figcaption>
+      </figure>
+    </section>
+
+    <section class="results" aria-label="Recovered digits">
+      <figure>
+        <h2>Original</h2>
+        <canvas id="original" width="28" height="28" role="img" aria-label="The original digit"></canvas>
+        <figcaption>Your digit at 28 × 28 pixels.</figcaption>
+      </figure>
+      <figure>
+        <h2>Network’s guess</h2>
+        <canvas id="probabilities" width="28" height="28" role="img" aria-label="Predicted probability that each pixel is lit"></canvas>
+        <figcaption>How likely each pixel is to be lit.</figcaption>
+      </figure>
+      <figure>
+        <h2>CSEN2 + ridge</h2>
+        <canvas id="ridge" width="28" height="28" role="img" aria-label="Digit recovered by CSEN2 with ridge least squares"></canvas>
+        <figcaption>Solves only for the pixels the network picked.<output data-for="ridge"></output></figcaption>
+      </figure>
+      <figure>
+        <h2>CSEN2 + W-ISTA</h2>
+        <canvas id="weightedIsta" width="28" height="28" role="img" aria-label="Digit recovered by CSEN2 with weighted ISTA"></canvas>
+        <figcaption>Treats the guess as a hint, not a rule.<output data-for="weightedIsta"></output></figcaption>
+      </figure>
+      <figure>
+        <h2>ISTA alone</h2>
+        <canvas id="ista" width="28" height="28" role="img" aria-label="Digit recovered by ISTA without the network"></canvas>
+        <figcaption>The classical method, with no network.<output data-for="ista"></output></figcaption>
+      </figure>
+    </section>
+
+    <section class="notes">
+      <h2>Reading the results</h2>
+      <p><b>Error</b> is the mean squared difference from the original, so lower is better.
+        <b>Pixel match</b> is the F1 score for finding which pixels were lit; 100% is perfect.</p>
+      <p>The network was trained on MNIST digits, so letters and doodles recover less well.
+        In the full tests a much larger network, LISTA, had the lowest error. It is left out
+        here because its model is about 8 MB.</p>
+      <p>Everything runs in your browser, and your drawing never leaves it.
+        <a href="https://github.com/snigdhareddyyyy-droid/CSEN">Code, full results and method</a>.
+        Example digits come from the MNIST test set.</p>
+    </section>
+  </main>
+</body>
+</html>
