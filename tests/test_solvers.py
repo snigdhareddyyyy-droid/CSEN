@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from csen.solvers import ista, least_squares, omp, prior_weights
+from csen.solvers import ista, least_squares, omp, prior_weights, ridge_least_squares
 
 
 @pytest.fixture
@@ -51,6 +51,26 @@ def test_least_squares_is_exact_on_the_true_support(problem):
     A, x, y = problem
     assert np.allclose(least_squares(A, y, x != 0), x)
     assert not least_squares(A, y, np.zeros(256, dtype=bool)).any()
+
+
+def test_ridge_matches_least_squares_when_the_penalty_vanishes(problem):
+    A, x, y = problem
+    assert np.allclose(ridge_least_squares(A, y, x != 0, 1e-10), least_squares(A, y, x != 0), atol=1e-6)
+    assert not ridge_least_squares(A, y, np.zeros(256, dtype=bool), 0.1).any()
+
+
+def test_ridge_is_stable_when_the_support_has_m_entries(problem):
+    """Plain least squares amplifies noise hugely when |support| = m."""
+    A, x, y = problem
+    rng = np.random.default_rng(3)
+    plain, ridge = [], []
+    for _ in range(50):
+        support = x != 0
+        support[rng.choice(np.flatnonzero(~support), 56, replace=False)] = True
+        noisy = y + rng.normal(scale=0.05, size=64)
+        plain.append(np.mean((least_squares(A, noisy, support) - x) ** 2))
+        ridge.append(np.mean((ridge_least_squares(A, noisy, support, 0.1) - x) ** 2))
+    assert max(ridge) < 0.1 < np.mean(plain)
 
 
 def test_a_correct_prior_improves_ista(problem):

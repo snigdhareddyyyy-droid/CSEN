@@ -15,6 +15,19 @@ def least_squares(A: np.ndarray, y: np.ndarray, support: np.ndarray) -> np.ndarr
     return x
 
 
+def ridge_least_squares(A: np.ndarray, y: np.ndarray, support: np.ndarray, ridge: float) -> np.ndarray:
+    """Least squares on a support, plus a penalty ridge * ||x||^2 (ridge > 0).
+
+    The penalty bounds the solution when the selected columns are nearly
+    dependent, as happens when their number is close to m.
+    """
+    x = np.zeros(A.shape[1])
+    if support.any():
+        A_S = A[:, support]
+        x[support] = np.linalg.solve(A_S.T @ A_S + ridge * np.eye(A_S.shape[1]), A_S.T @ y)
+    return x
+
+
 def omp(A: np.ndarray, y: np.ndarray, k: int, tol: float = 1e-10) -> tuple[np.ndarray, np.ndarray]:
     """Orthogonal Matching Pursuit. Returns the estimate and its support mask.
 

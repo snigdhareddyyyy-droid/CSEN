@@ -22,7 +22,7 @@ flowchart LR
     y -->|"LMMSE proxy"| p["proxy image"]
     p --> C["CSEN1 / CSEN2"]
     C --> s["support probabilities"]
-    s -->|"threshold"| LS["least squares"]
+    s -->|"threshold"| LS["least squares, plain or ridge"]
     s -->|"as l1 weights"| W["weighted ISTA"]
     y --> LS & W
     y --> B["baselines: OMP, ISTA, LISTA"]
@@ -39,20 +39,23 @@ The CSENs are fully convolutional, so their size does not depend on `n`.
 
 ## Results
 
-Averages over 500 test signals with `m/n = 0.25`. Networks were trained without
-noise. Lower MSE and higher F1 are better. Full tables, including 20 and 30 dB,
-are in [`results/`](results). Runtimes are per signal on a laptop CPU.
+Averages over 500 test signals with `m/n = 0.25`. Lower MSE and higher F1 are
+better. The first two tables use networks trained without noise. Full tables,
+including 20 and 30 dB, are in [`results/`](results); folders ending in `-noise`
+hold the noise-trained networks. Runtimes are per signal on a laptop CPU.
 
 ### MNIST (n = 784, m = 196)
 
 | Method | F1, clean | F1, 10 dB | MSE, clean | MSE, 10 dB | Time (ms) |
 |---|---|---|---|---|---|
-| OMP (oracle k) | 0.281 | 0.263 | 0.2161 | 0.2452 | 6.56 |
-| ISTA | 0.433 | 0.407 | 0.0805 | 0.0853 | 22.47 |
+| OMP (oracle k) | 0.281 | 0.263 | 0.2161 | 0.2452 | 6.72 |
+| ISTA | 0.433 | 0.407 | 0.0805 | 0.0853 | 22.73 |
 | CSEN1 + LS | 0.893 | 0.877 | 0.0863 | 0.3973 | 2.40 |
-| CSEN1 + W-ISTA | 0.897 | 0.818 | 0.0120 | 0.0453 | 22.53 |
-| CSEN2 + LS | 0.921 | 0.906 | 0.0159 | 0.6258 | 2.60 |
-| CSEN2 + W-ISTA | 0.933 | 0.847 | 0.0072 | 0.0401 | 22.59 |
+| CSEN1 + ridge LS | 0.893 | 0.877 | 0.0142 | 0.0368 | 0.45 |
+| CSEN1 + W-ISTA | 0.897 | 0.818 | 0.0120 | 0.0453 | 22.36 |
+| CSEN2 + LS | 0.921 | 0.906 | 0.0159 | 0.6258 | 2.59 |
+| CSEN2 + ridge LS | 0.921 | 0.906 | 0.0094 | 0.0316 | 0.59 |
+| CSEN2 + W-ISTA | 0.933 | 0.847 | 0.0072 | 0.0401 | 22.40 |
 | LISTA | 0.945 | 0.851 | 0.0021 | 0.0132 | 0.06 |
 
 ![MNIST reconstruction error by noise level](results/mnist/mse.png)
@@ -71,12 +74,14 @@ are in [`results/`](results). Runtimes are per signal on a laptop CPU.
 | Method | F1, clean | F1, 10 dB | MSE, clean | MSE, 10 dB | Time (ms) |
 |---|---|---|---|---|---|
 | OMP (oracle k) | 0.764 | 0.459 | 0.0231 | 0.0520 | 0.29 |
-| ISTA | 0.682 | 0.491 | 0.0149 | 0.0293 | 4.77 |
+| ISTA | 0.682 | 0.491 | 0.0149 | 0.0293 | 4.88 |
 | CSEN1 + LS | 0.406 | 0.378 | 0.0326 | 0.0403 | 0.16 |
-| CSEN1 + W-ISTA | 0.621 | 0.437 | 0.0203 | 0.0385 | 4.97 |
-| CSEN2 + LS | 0.395 | 0.370 | 0.0346 | 0.0411 | 0.23 |
-| CSEN2 + W-ISTA | 0.632 | 0.442 | 0.0194 | 0.0370 | 4.98 |
-| LISTA | 0.561 | 0.462 | 0.0234 | 0.0343 | 0.05 |
+| CSEN1 + ridge LS | 0.406 | 0.378 | 0.0326 | 0.0403 | 0.14 |
+| CSEN1 + W-ISTA | 0.621 | 0.437 | 0.0203 | 0.0385 | 5.05 |
+| CSEN2 + LS | 0.395 | 0.370 | 0.0346 | 0.0411 | 0.24 |
+| CSEN2 + ridge LS | 0.395 | 0.370 | 0.0346 | 0.0411 | 0.22 |
+| CSEN2 + W-ISTA | 0.632 | 0.442 | 0.0194 | 0.0370 | 5.03 |
+| LISTA | 0.561 | 0.462 | 0.0234 | 0.0343 | 0.04 |
 
 ![Synthetic support F1 by noise level](results/synthetic/f1.png)
 
@@ -84,6 +89,30 @@ are in [`results/`](results). Runtimes are per signal on a laptop CPU.
   F1. The supports are random, so there is no spatial pattern to learn.
 - **OMP has the best clean F1**, helped by being told the true sparsity, but loses
   that lead under noise.
+
+### Two improvements
+
+**Ridge least squares** adds a small penalty to the least-squares step. **Noise
+training** shows the networks measurements at a random 10 to 30 dB SNR. This is
+the MSE (± standard error) on MNIST at 10 dB:
+
+| Method | Trained clean | Trained with noise |
+|---|---|---|
+| CSEN1 + LS | 0.397 ± 0.120 (F1 0.877) | 0.306 ± 0.062 (F1 0.878) |
+| CSEN1 + ridge LS | 0.037 ± 0.001 (F1 0.877) | 0.037 ± 0.001 (F1 0.878) |
+| CSEN2 + LS | 0.626 ± 0.425 (F1 0.906) | 2.119 ± 1.356 (F1 0.907) |
+| CSEN2 + ridge LS | 0.032 ± 0.001 (F1 0.906) | 0.031 ± 0.001 (F1 0.907) |
+| CSEN2 + W-ISTA | 0.040 ± 0.001 (F1 0.847) | 0.041 ± 0.001 (F1 0.847) |
+| LISTA | 0.013 ± 0.000 (F1 0.851) | 0.007 ± 0.000 (F1 0.908) |
+
+- **The ridge penalty fixes the instability.** It cuts CSEN2's error about 20 times
+  at 10 dB. The predicted support, and so F1, is unchanged.
+- **Noise training helps LISTA, not the CSENs.** LISTA's error at 10 dB falls by
+  about 45%, for a slightly higher clean error (0.0021 to 0.0027). CSEN support
+  scores barely move.
+- **The plain least-squares rows are dominated by a few extreme digits**, so the
+  differences between their two columns are not meaningful.
+- **Neither change makes a real difference on synthetic signals.**
 
 ## Implementation
 
@@ -94,8 +123,8 @@ are in [`results/`](results). Runtimes are per signal on a laptop CPU.
 | `sensing.py` | Sensing matrix, measurements, noise and proxy |
 | `models.py` | CSEN1, CSEN2 and LISTA |
 | `losses.py` | MSE plus soft-F1 loss |
-| `solvers.py` | Least squares, OMP, ISTA and weighted ISTA |
-| `methods.py` | The seven methods behind one interface, and their calibration |
+| `solvers.py` | Least squares (plain and ridge), OMP, ISTA and weighted ISTA |
+| `methods.py` | The nine methods behind one interface, and their calibration |
 | `train.py` | Training loop and checkpoints |
 | `evaluate.py`, `metrics.py`, `plots.py` | Comparison, scoring and figures |
 | `cli.py` | The `csen` command |
@@ -112,7 +141,7 @@ so entries the network believes in are penalised less.
 
 **Evaluation.**
 - Every method sees the same test signals and the same noisy measurements.
-- Thresholds and `λ` are chosen on validation signals, never on test signals.
+- Thresholds, `λ` and the ridge penalty are chosen on validation signals, never on test signals.
 - Support is scored by one rule for all methods and noise levels.
 - OMP is told the true sparsity, an advantage no other method gets.
 
@@ -159,8 +188,6 @@ fixed here:
 
 - A trained network only works with the sensing matrix it was trained on.
 - Synthetic supports are random, so a convolution has no spatial pattern to learn.
-- Least squares becomes unstable when the predicted support has about as many
-  entries as there are measurements. A small ridge penalty is a likely remedy.
 - Results come from one random seed and one measurement ratio.
 - On MNIST every network was still improving at its last epoch (10), so longer
   training may help.

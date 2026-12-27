@@ -93,5 +93,5 @@ def test_command_line_end_to_end(tmp_path):
     main(["train", "--dataset", "synthetic", "--epochs", "1", "--train-size", "128", *run])
     main(["evaluate", "--signals", "4", "--calibration-signals", "8", *run])
     results = json.loads((tmp_path / "results.json").read_text())
-    assert len({r["method"] for r in results["results"]}) == 7
+    assert len({r["method"] for r in results["results"]}) == 9
     assert (tmp_path / "mse.png").exists() and (tmp_path / "f1.png").exists()

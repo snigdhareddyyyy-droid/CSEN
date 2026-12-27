@@ -1,4 +1,4 @@
-"""The seven recovery methods behind one interface.
+"""The recovery methods behind one interface.
 
 Each method maps (y, k) to (estimate, support mask). Settings such as thresholds
 are chosen by `calibrate` on validation data, never on the test set.
@@ -10,11 +10,12 @@ from torch import nn
 
 from csen.metrics import f1_score
 from csen.sensing import make_proxy
-from csen.solvers import ista, least_squares, omp, prior_weights
+from csen.solvers import ista, least_squares, omp, prior_weights, ridge_least_squares
 
 Case = tuple[np.ndarray, np.ndarray]  # (true signal, measurements)
 
 LAMBDAS = (0.001, 0.003, 0.01, 0.03, 0.1, 0.3)
+RIDGES = (0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0)
 TOLERANCES = (0.0, 1e-4, 1e-3, 3e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.3)
 TAUS = tuple(np.round(np.arange(0.05, 1.0, 0.05), 2).tolist())
 
@@ -109,6 +110,32 @@ class CSENLeastSquares(Method):
         return least_squares(self.A, y, support), support
 
 
+class CSENRidge(CSENLeastSquares):
+    """CSEN + LS with a ridge penalty. The predicted support is the same."""
+
+    def __init__(self, name: str, A: np.ndarray, estimator: SupportEstimator, tau: float = 0.5, ridge: float = 0.1):
+        super().__init__(name, A, estimator, tau)
+        self.name, self.ridge = f"{name} + ridge LS", ridge
+
+    def calibrate(self, cases):
+        """Pick tau by support F1, then the ridge by reconstruction error."""
+        super().calibrate(cases)
+        supports = [self.estimator(y) > self.tau for _, y in cases]
+
+        def error(ridge: float) -> float:
+            estimates = [ridge_least_squares(self.A, y, s, ridge) for (_, y), s in zip(cases, supports)]
+            return np.mean([np.mean((x - e) ** 2) for (x, _), e in zip(cases, estimates)])
+
+        self.ridge = min(RIDGES, key=error)
+
+    def settings(self):
+        return {"tau": self.tau, "ridge": self.ridge}
+
+    def __call__(self, y, k):
+        support = self.estimator(y) > self.tau
+        return ridge_least_squares(self.A, y, support, self.ridge), support
+
+
 class CSENWeightedISTA(ISTAMethod):
     def __init__(self, name: str, A: np.ndarray, estimator: SupportEstimator):
         super().__init__(A)
@@ -149,6 +176,7 @@ def build_methods(A: torch.Tensor, B: torch.Tensor, side: int, models: dict[str,
             estimator = SupportEstimator(models[name], B, side)
             methods += [
                 CSENLeastSquares(name.upper(), A_np, estimator),
+                CSENRidge(name.upper(), A_np, estimator),
                 CSENWeightedISTA(name.upper(), A_np, estimator),
             ]
     if "lista" in models:
