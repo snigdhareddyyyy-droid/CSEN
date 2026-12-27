@@ -1,5 +1,8 @@
 # CSEN: sparse recovery with a learned support prior
 
+**[Try the live demo](https://snigdhareddyyyy-droid.github.io/CSEN/)**: draw a digit and
+watch it being recovered from a quarter of its measurements, in your browser.
+
 Compressive sensing recovers a signal `x` with `n` entries from only `m < n`
 linear measurements `y = Ax + noise`. That is possible when `x` is sparse, and
 much easier once you know *which* entries are nonzero (its **support**).
